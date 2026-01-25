@@ -10,7 +10,7 @@ function PureChatHeader() {
   const router = useRouter();
 
   return (
-    <header className="sticky top-0 flex items-end justify-end gap-2 bg-background  mx-8 py-1.5 md:px-2">
+    <header className="sticky top-0 flex items-end justify-end gap-2 bg-background mx-2 md:mx-8 py-1.5 md:px-2">
       <Button
         className="h-8 px-2 md:h-fit md:px-2 cursor-pointer"
         onClick={() => {

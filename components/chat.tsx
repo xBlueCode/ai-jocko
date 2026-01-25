@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { useCopyToClipboard } from "usehooks-ts";
 import { ChatHeader } from "@/components/chat-header";
 import {
   useElevenLabsChat,
@@ -9,11 +11,13 @@ import {
 } from "@/hooks/use-elevenlabs-chat";
 import { cn } from "@/lib/utils";
 import { Greeting } from "./greeting";
-import { SparklesIcon } from "./icons";
+import { CopyIcon, SparklesIcon } from "./icons";
 import { ElevenLabsInput } from "./elevenlabs-input";
 import { MessageContent } from "./elements/message";
 import { Response } from "./elements/response";
+import { Action, Actions } from "./elements/actions";
 import type { VisibilityType } from "./visibility-selector";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const ELEVENLABS_AGENT_ID =
   process.env.NEXT_PUBLIC_ELEVENLABS_AGENT_ID || "";
@@ -36,6 +40,7 @@ export function Chat({
   const router = useRouter();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
 
   const {
     messages,
@@ -117,7 +122,7 @@ export function Chat({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Enter" && !e.shiftKey) {
+      if (!isMobile && e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         handleSendMessage();
       }
@@ -188,9 +193,20 @@ function ElevenLabsMessageComponent({
 }: {
   message: ElevenLabsMessage;
 }) {
+  const [_, copyToClipboard] = useCopyToClipboard();
   const displayContent = message.isStreaming
     ? `${message.content}`
     : message.content;
+
+  const handleCopy = async () => {
+    if (!message.content) {
+      toast.error("There's no text to copy!");
+      return;
+    }
+
+    await copyToClipboard(message.content);
+    toast.success("Copied to clipboard!");
+  };
 
   return (
     <div
@@ -228,6 +244,13 @@ function ElevenLabsMessageComponent({
           >
             <Response>{displayContent}</Response>
           </MessageContent>
+          {message.role === "assistant" && !message.isStreaming && (
+            <Actions className="-ml-0.5 mt-2 opacity-0 transition-opacity group-hover/message:opacity-100">
+              <Action onClick={handleCopy} className="cursor-pointer" tooltip="Copy">
+                <CopyIcon />
+              </Action>
+            </Actions>
+          )}
         </div>
       </div>
     </div>
