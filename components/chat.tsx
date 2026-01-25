@@ -189,7 +189,7 @@ function ElevenLabsMessageComponent({
   message: ElevenLabsMessage;
 }) {
   const displayContent = message.isStreaming
-    ? `${message.content}▊`
+    ? `${message.content}`
     : message.content;
 
   return (
