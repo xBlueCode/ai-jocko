@@ -1211,3 +1211,73 @@ export const WarningIcon = ({ size = 16 }: { size?: number }) => {
     </svg>
   );
 };
+
+export const AudioBarsSmallIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+  >
+    <rect x="4" y="8" width="3" height="8" rx="1.5" fill="currentColor">
+      <animate
+        attributeName="height"
+        values="8;16;8"
+        dur="1s"
+        repeatCount="indefinite"
+      />
+      <animate
+        attributeName="y"
+        values="8;4;8"
+        dur="1s"
+        repeatCount="indefinite"
+      />
+    </rect>
+    <rect x="10.5" y="4" width="3" height="16" rx="1.5" fill="currentColor">
+      <animate
+        attributeName="height"
+        values="16;8;16"
+        dur="1s"
+        repeatCount="indefinite"
+        begin="0.2s"
+      />
+      <animate
+        attributeName="y"
+        values="4;8;4"
+        dur="1s"
+        repeatCount="indefinite"
+        begin="0.2s"
+      />
+    </rect>
+    <rect x="17" y="6" width="3" height="12" rx="1.5" fill="currentColor">
+      <animate
+        attributeName="height"
+        values="12;10;12"
+        dur="1s"
+        repeatCount="indefinite"
+        begin="0.4s"
+      />
+      <animate
+        attributeName="y"
+        values="6;7;6"
+        dur="1s"
+        repeatCount="indefinite"
+        begin="0.4s"
+      />
+    </rect>
+  </svg>
+);
+
+export const AudioBarsBigIcon = () => {
+  return (
+    <div className="size-8 relative aspect-square flex items-center justify-center gap-0.5 rounded-full ring-1 ring-inset duration-100 before:absolute before:inset-0 before:rounded-full before:ring-0 before:transition-all bg-black dark:bg-white text-white dark:text-black ring-transparent before:[clip-path:circle(50%_at_50%_50%)]">
+      <div className="voice-bar w-0.5 relative z-10 rounded-full bg-white dark:bg-black" style={{ height: '0.4rem' }}></div>
+      <div className="voice-bar w-0.5 relative z-10 rounded-full bg-white dark:bg-black animation-delay-100" style={{ height: '0.8rem' }}></div>
+      <div className="voice-bar w-0.5 relative z-10 rounded-full bg-white dark:bg-black animation-delay-200" style={{ height: '1.2rem' }}></div>
+      <div className="voice-bar w-0.5 relative z-10 rounded-full bg-white dark:bg-black animation-delay-300" style={{ height: '0.7rem' }}></div>
+      <div className="voice-bar w-0.5 relative z-10 rounded-full bg-white dark:bg-black animation-delay-400" style={{ height: '1rem' }}></div>
+      <div className="voice-bar w-0.5 relative z-10 rounded-full bg-white dark:bg-black animation-delay-500" style={{ height: '0.4rem' }}></div>
+    </div>
+  );
+};

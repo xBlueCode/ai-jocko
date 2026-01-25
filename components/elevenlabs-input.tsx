@@ -3,11 +3,11 @@
 import { memo, useRef, useEffect, useCallback } from "react";
 import { useWindowSize } from "usehooks-ts";
 import { motion } from "framer-motion";
-import type { 
-  ElevenLabsMessage, 
-  ElevenLabsStatus, 
+import type {
+  ElevenLabsMessage,
+  ElevenLabsStatus,
   AgentState,
-  ConversationMode 
+  ConversationMode
 } from "@/hooks/use-elevenlabs-chat";
 import {
   PromptInput,
@@ -15,69 +15,12 @@ import {
   PromptInputTextarea,
 } from "./elements/prompt-input";
 import { MessageSquare, PhoneOff, Mic, MicOff } from "lucide-react";
-import { ArrowUpIcon, StopIcon } from "./icons";
+import { ArrowUpIcon, AudioBarsSmallIcon, AudioBarsBigIcon, StopIcon } from "./icons";
 import { Button } from "./ui/button";
 import { Orb } from "./ui/orb";
 import { useRouter } from "next/navigation";
 import { Suggestion } from "./elements/suggestion";
-
-
-const AudioBarsIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    className={className}
-  >
-    <rect x="4" y="8" width="3" height="8" rx="1.5" fill="currentColor">
-      <animate
-        attributeName="height"
-        values="8;16;8"
-        dur="1s"
-        repeatCount="indefinite"
-      />
-      <animate
-        attributeName="y"
-        values="8;4;8"
-        dur="1s"
-        repeatCount="indefinite"
-      />
-    </rect>
-    <rect x="10.5" y="4" width="3" height="16" rx="1.5" fill="currentColor">
-      <animate
-        attributeName="height"
-        values="16;8;16"
-        dur="1s"
-        repeatCount="indefinite"
-        begin="0.2s"
-      />
-      <animate
-        attributeName="y"
-        values="4;8;4"
-        dur="1s"
-        repeatCount="indefinite"
-        begin="0.2s"
-      />
-    </rect>
-    <rect x="17" y="6" width="3" height="12" rx="1.5" fill="currentColor">
-      <animate
-        attributeName="height"
-        values="12;10;12"
-        dur="1s"
-        repeatCount="indefinite"
-        begin="0.4s"
-      />
-      <animate
-        attributeName="y"
-        values="6;7;6"
-        dur="1s"
-        repeatCount="indefinite"
-        begin="0.4s"
-      />
-    </rect>
-  </svg>
-);
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 interface ElevenLabsInputProps {
   chatId: string;
@@ -171,8 +114,8 @@ function PureElevenLabsInput({
               {isConnecting
                 ? "Connecting..."
                 : isConnected
-                ? "How can I help you today?"
-                : "Ready to start"}
+                  ? "How can I help you today?"
+                  : "Ready to start"}
             </p>
             {error && (
               <p className="text-red-500 text-xs sm:text-sm mt-1 sm:mt-2">
@@ -195,12 +138,12 @@ function PureElevenLabsInput({
                       getOutputVolume={getOutputVolume}
                     />
                   </div>
-                  
+
                   {/* Center controls */}
                   <div className="absolute inset-0 flex items-center justify-center gap-3">
                     {!isConnected && !isConnecting && (
-                      <div 
-                        onClick={onStartVoice} 
+                      <div
+                        onClick={onStartVoice}
                         className="cursor-pointer w-fit bg-white dark:bg-white rounded-full gap-2 p-1 shadow-lg flex items-center justify-center hover:bg-gray-50 transition-colors"
                       >
                         <Button
@@ -208,7 +151,7 @@ function PureElevenLabsInput({
                           className="size-8 cursor-pointer rounded-full"
                           disabled={isConnecting}
                         >
-                          <AudioBarsIcon size={20} />
+                          <AudioBarsSmallIcon size={20} />
                         </Button>
                         <span className="text-black text-sm font-medium mr-2">
                           {isConnecting ? "Connecting..." : "Start a call"}
@@ -223,13 +166,13 @@ function PureElevenLabsInput({
                             {agentState === "listening"
                               ? "Listening..."
                               : agentState === "talking"
-                              ? "Speaking..."
-                              : agentState === "thinking"
-                              ? "Thinking..."
-                              : "Connected"}
+                                ? "Speaking..."
+                                : agentState === "thinking"
+                                  ? "Thinking..."
+                                  : "Connected"}
                           </span>
                         </div>
-                        
+
                         <div className="absolute bottom-0 flex gap-2">
                           <div className="p-1 rounded-full bg-white dark:bg-black">
                             <Button
@@ -241,7 +184,7 @@ function PureElevenLabsInput({
                               {isMuted ? <MicOff className="size-6" /> : <Mic className="size-6" />}
                             </Button>
                           </div>
-                          
+
                           <div className="p-1 rounded-full bg-white dark:bg-black">
                             <Button
                               size="icon"
@@ -333,26 +276,16 @@ function PureElevenLabsInput({
             minHeight={44}
             onChange={handleInput}
             onKeyDown={onKeyDown}
-            placeholder="Ask Anything ..."
+            placeholder="Send a message..."
             ref={textareaRef}
             rows={1}
             value={input}
             disabled={isConnecting}
           />
-          
-          <Button
-            onClick={() => onSwitchMode("voice")}
-            size="icon"
-            variant="ghost"
-            className="size-8 shrink-0 rounded-full transition-colors duration-200 hover:bg-muted"
-            title="Switch to voice mode"
-          >
-            <AudioBarsIcon size={16} />
-          </Button>
 
           {showStopButton ? (
             <Button
-              className="size-7 rounded-full bg-foreground p-1 text-background transition-colors duration-200 hover:bg-foreground/90 disabled:bg-muted disabled:text-muted-foreground"
+              className="size-8 rounded-full bg-foreground p-1 text-background transition-colors duration-200 hover:bg-foreground/90 disabled:bg-muted disabled:text-muted-foreground"
               data-testid="stop-button"
               onClick={(event) => {
                 event.preventDefault();
@@ -361,15 +294,34 @@ function PureElevenLabsInput({
             >
               <StopIcon size={14} />
             </Button>
+          ) : input?.trim() ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="submit"
+                  className="group flex flex-col justify-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  aria-label="Send message"
+                  tabIndex={0}
+                  disabled={isConnecting}
+                  style={{ opacity: 1, transform: 'none' }}
+                >
+                  <div className="size-8 relative aspect-square flex items-center justify-center rounded-full ring-1 ring-inset duration-100 bg-black dark:bg-white text-white dark:text-black ring-transparent">
+                    <ArrowUpIcon className="h-4 w-4" />
+                  </div>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Send Message</TooltipContent>
+            </Tooltip>
           ) : (
-            <PromptInputSubmit
-              className="size-8 shrink-0 rounded-full bg-primary text-primary-foreground transition-colors duration-200 hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground"
-              data-testid="send-button"
-              disabled={!input.trim() || isConnecting}
-              status={isConnecting ? "submitted" : "ready"}
+            <button
+              className="group flex flex-col justify-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              aria-label="Enter voice mode"
+              tabIndex={0}
+              style={{ opacity: 1, transform: 'none' }}
+              onClick={() => onSwitchMode("voice")}
             >
-              <ArrowUpIcon size={14} />
-            </PromptInputSubmit>
+              <AudioBarsBigIcon />
+            </button>
           )}
         </div>
       </PromptInput>

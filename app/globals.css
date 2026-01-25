@@ -316,3 +316,38 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Voice bar animations */
+@keyframes voice-bar-pulse {
+  0%, 100% {
+    height: 0.4rem;
+  }
+  50% {
+    height: 1.2rem;
+  }
+}
+
+button:hover .voice-bar {
+  animation: voice-bar-pulse 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+button:hover .voice-bar.animation-delay-100 {
+  animation-delay: 0.15s;
+}
+
+button:hover .voice-bar.animation-delay-200 {
+  animation-delay: 0.3s;
+}
+
+button:hover .voice-bar.animation-delay-300 {
+  animation-delay: 0.45s;
+}
+
+button:hover .voice-bar.animation-delay-400 {
+  animation-delay: 0.6s;
+}
+
+button:hover .voice-bar.animation-delay-500 {
+  animation-delay: 0.75s;
+}
