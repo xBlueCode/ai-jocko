@@ -3,21 +3,28 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast as sonnerToast } from "sonner";
 import { cn } from "@/lib/utils";
-import { CheckCircleFillIcon, WarningIcon } from "./icons";
+import { CheckCircle, AlertCircle } from "lucide-react";
 
 const iconsByType: Record<"success" | "error", ReactNode> = {
-  success: <CheckCircleFillIcon />,
-  error: <WarningIcon />,
+  success: <CheckCircle className="size-5" />,
+  error: <AlertCircle className="size-5" />,
+};
+
+type ToastProps = {
+  id: string | number;
+  type: "success" | "error";
+  description: string;
+  showIcon?: boolean;
 };
 
 export function toast(props: Omit<ToastProps, "id">) {
   return sonnerToast.custom((id) => (
-    <Toast description={props.description} id={id} type={props.type} />
+    <Toast description={props.description} id={id} type={props.type} showIcon={props.showIcon} />
   ));
 }
 
 function Toast(props: ToastProps) {
-  const { id, type, description } = props;
+  const { id, type, description, showIcon = true } = props;
 
   const descriptionRef = useRef<HTMLDivElement>(null);
   const [multiLine, setMultiLine] = useState(false);
@@ -51,15 +58,16 @@ function Toast(props: ToastProps) {
         data-testid="toast"
         key={id}
       >
-        <div
-          className={cn(
-            "data-[type=error]:text-red-600 data-[type=success]:text-green-600",
-            { "pt-1": multiLine }
-          )}
-          data-type={type}
-        >
-          {iconsByType[type]}
-        </div>
+        {showIcon && (
+          <div
+            className={cn(
+              "text-zinc-950",
+              { "pt-1": multiLine }
+            )}
+          >
+            {iconsByType[type]}
+          </div>
+        )}
         <div className="text-sm text-zinc-950" ref={descriptionRef}>
           {description}
         </div>
@@ -67,9 +75,3 @@ function Toast(props: ToastProps) {
     </div>
   );
 }
-
-type ToastProps = {
-  id: string | number;
-  type: "success" | "error";
-  description: string;
-};

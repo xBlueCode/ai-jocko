@@ -21,6 +21,7 @@ import { Orb } from "./ui/orb";
 import { useRouter } from "next/navigation";
 import { Suggestion } from "./elements/suggestion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { toast } from "./toast";
 
 interface ElevenLabsInputProps {
   chatId: string;
@@ -105,6 +106,16 @@ function PureElevenLabsInput({
 
   const showSuggestedActions = mode === "text" && messages.length === 0;
 
+  // Show error as toast in voice mode
+  useEffect(() => {
+    if (mode === "voice" && error) {
+      toast({
+        type: "error",
+        description: error,
+      });
+    }
+  }, [error, mode]);
+
   if (mode === "voice") {
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background p-2 sm:p-4">
@@ -117,11 +128,6 @@ function PureElevenLabsInput({
                   ? "How can I help you today?"
                   : "Ready to start"}
             </p>
-            {error && (
-              <p className="text-red-500 text-xs sm:text-sm mt-1 sm:mt-2">
-                Error: {error}
-              </p>
-            )}
           </div>
 
           <div className="flex flex-col items-center gap-3 sm:gap-6">
