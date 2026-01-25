@@ -20,7 +20,7 @@ function PureChatHeader() {
         variant="outline"
       >
         <PlusIcon />
-        <span className="md:sr-only">New Chat</span>
+        <span className="">New Chat</span>
       </Button>
     </header>
   );

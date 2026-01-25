@@ -18,7 +18,8 @@ import { MessageSquare, PhoneOff, Mic, MicOff } from "lucide-react";
 import { ArrowUpIcon, StopIcon } from "./icons";
 import { Button } from "./ui/button";
 import { Orb } from "./ui/orb";
-import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
+
 
 const AudioBarsIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
   <svg
@@ -120,6 +121,7 @@ function PureElevenLabsInput({
 }: ElevenLabsInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { width } = useWindowSize();
+  const router = useRouter();
 
   const adjustHeight = useCallback(() => {
     if (textareaRef.current) {
@@ -255,7 +257,10 @@ function PureElevenLabsInput({
         {/* Back to Chat button - positioned at bottom */}
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2">
           <Button
-            onClick={() => onSwitchMode("text")}
+            onClick={() => {
+              router.push("/");
+              router.refresh();
+            }}
             variant="outline"
             size="sm"
             className="gap-2"
