@@ -98,7 +98,10 @@ export function Chat({
 
   const handleSwitchMode = useCallback(async (newMode: "text" | "voice") => {
     setConversationMode(newMode);
-    if (newMode === "voice" && status === "disconnected") {
+    if (newMode === "voice") {
+      if (messages.length > 0) {
+        await clearMessages();
+      }
       handleStartVoice();
     } else if (newMode === "text") {
       // Disconnect and clear conversation when switching to text mode
