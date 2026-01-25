@@ -137,7 +137,7 @@ export function useElevenLabsChat(agentId: string) {
         });
       }
     },
-    onError: (error) => {
+    onError: (error: any) => {
       console.error("ElevenLabs error:", error);
       setStatus("disconnected");
       setIsThinking(false);

@@ -297,6 +297,9 @@ importers:
       '@types/react-syntax-highlighter':
         specifier: ^15.5.13
         version: 15.5.13
+      '@types/three':
+        specifier: ^0.182.0
+        version: 0.182.0
       drizzle-kit:
         specifier: ^0.25.0
         version: 0.25.0
