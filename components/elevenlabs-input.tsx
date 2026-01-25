@@ -2,14 +2,80 @@
 
 import { memo, useRef, useEffect, useCallback } from "react";
 import { useWindowSize } from "usehooks-ts";
-import type { ElevenLabsMessage, ElevenLabsStatus } from "@/hooks/use-elevenlabs-chat";
+import { AnimatePresence, motion } from "framer-motion";
+import type { 
+  ElevenLabsMessage, 
+  ElevenLabsStatus, 
+  AgentState,
+  ConversationMode 
+} from "@/hooks/use-elevenlabs-chat";
 import {
   PromptInput,
   PromptInputSubmit,
   PromptInputTextarea,
 } from "./elements/prompt-input";
+import { MessageSquare, PhoneOff, Mic, MicOff } from "lucide-react";
 import { ArrowUpIcon, StopIcon } from "./icons";
 import { Button } from "./ui/button";
+import { Orb } from "./ui/orb";
+import { cn } from "@/lib/utils";
+
+const AudioBarsIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    className={className}
+  >
+    <rect x="4" y="8" width="3" height="8" rx="1.5" fill="currentColor">
+      <animate
+        attributeName="height"
+        values="8;16;8"
+        dur="1s"
+        repeatCount="indefinite"
+      />
+      <animate
+        attributeName="y"
+        values="8;4;8"
+        dur="1s"
+        repeatCount="indefinite"
+      />
+    </rect>
+    <rect x="10.5" y="4" width="3" height="16" rx="1.5" fill="currentColor">
+      <animate
+        attributeName="height"
+        values="16;8;16"
+        dur="1s"
+        repeatCount="indefinite"
+        begin="0.2s"
+      />
+      <animate
+        attributeName="y"
+        values="4;8;4"
+        dur="1s"
+        repeatCount="indefinite"
+        begin="0.2s"
+      />
+    </rect>
+    <rect x="17" y="6" width="3" height="12" rx="1.5" fill="currentColor">
+      <animate
+        attributeName="height"
+        values="12;10;12"
+        dur="1s"
+        repeatCount="indefinite"
+        begin="0.4s"
+      />
+      <animate
+        attributeName="y"
+        values="6;7;6"
+        dur="1s"
+        repeatCount="indefinite"
+        begin="0.4s"
+      />
+    </rect>
+  </svg>
+);
 
 interface ElevenLabsInputProps {
   input: string;
@@ -20,6 +86,16 @@ interface ElevenLabsInputProps {
   status: ElevenLabsStatus;
   isThinking: boolean;
   messages: ElevenLabsMessage[];
+  mode: ConversationMode;
+  agentState: AgentState;
+  isMuted: boolean;
+  error: string | null;
+  onStartVoice: () => void;
+  onEndVoice: () => void;
+  onToggleMute: () => void;
+  onSwitchMode: (mode: ConversationMode) => void;
+  getInputVolume: () => number;
+  getOutputVolume: () => number;
 }
 
 function PureElevenLabsInput({
@@ -31,6 +107,16 @@ function PureElevenLabsInput({
   status,
   isThinking,
   messages,
+  mode,
+  agentState,
+  isMuted,
+  error,
+  onStartVoice,
+  onEndVoice,
+  onToggleMute,
+  onSwitchMode,
+  getInputVolume,
+  getOutputVolume,
 }: ElevenLabsInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { width } = useWindowSize();
@@ -49,22 +135,138 @@ function PureElevenLabsInput({
 
   const hasAutoFocused = useRef(false);
   useEffect(() => {
-    if (!hasAutoFocused.current && width) {
+    if (!hasAutoFocused.current && width && mode === "text") {
       const timer = setTimeout(() => {
         textareaRef.current?.focus();
         hasAutoFocused.current = true;
       }, 100);
       return () => clearTimeout(timer);
     }
-  }, [width]);
+  }, [width, mode]);
 
   const handleInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(event.target.value);
   };
 
   const isConnecting = status === "connecting";
+  const isConnected = status === "connected";
   const isStreaming = messages.length > 0 && messages[messages.length - 1]?.isStreaming === true;
   const showStopButton = isStreaming || isThinking;
+
+  if (mode === "voice") {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background p-2 sm:p-4">
+        <div className="flex flex-col items-center gap-1 sm:gap-2">
+          <div className="text-center">
+            <p className="text-muted-foreground text-xs sm:text-sm mt-1 sm:mt-2">
+              {isConnecting
+                ? "Connecting..."
+                : isConnected
+                ? "How can I help you today?"
+                : "Ready to start"}
+            </p>
+            {error && (
+              <p className="text-red-500 text-xs sm:text-sm mt-1 sm:mt-2">
+                Error: {error}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col items-center gap-3 sm:gap-6">
+            <div className="flex justify-center">
+              <div className="relative">
+                <div className="bg-muted relative h-64 w-64 sm:h-80 sm:w-80 md:h-96 md:w-96 rounded-full">
+                  <div className="bg-background h-full w-full overflow-hidden rounded-full shadow-[inset_0_0_12px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_0_12px_rgba(0,0,0,0.3)]">
+                    <Orb
+                      colors={["#E5E7EB", "#9CA3AF"]}
+                      seed={3000}
+                      agentState={agentState}
+                      volumeMode="manual"
+                      getInputVolume={getInputVolume}
+                      getOutputVolume={getOutputVolume}
+                    />
+                  </div>
+                  
+                  {/* Center controls */}
+                  <div className="absolute inset-0 flex items-center justify-center gap-3">
+                    {!isConnected && !isConnecting && (
+                      <div 
+                        onClick={onStartVoice} 
+                        className="cursor-pointer w-fit bg-white dark:bg-white rounded-full gap-2 p-1 shadow-lg flex items-center justify-center hover:bg-gray-50 transition-colors"
+                      >
+                        <Button
+                          size="icon"
+                          className="size-8 cursor-pointer rounded-full"
+                          disabled={isConnecting}
+                        >
+                          <AudioBarsIcon size={20} />
+                        </Button>
+                        <span className="text-black text-sm font-medium mr-2">
+                          {isConnecting ? "Connecting..." : "Start a call"}
+                        </span>
+                      </div>
+                    )}
+
+                    {(isConnected || isConnecting) && (
+                      <>
+                        <div className="bg-white dark:bg-white rounded-full px-4 py-2.5 shadow-lg flex items-center justify-center">
+                          <span className="text-black text-sm font-medium">
+                            {agentState === "listening"
+                              ? "Listening..."
+                              : agentState === "talking"
+                              ? "Speaking..."
+                              : agentState === "thinking"
+                              ? "Thinking..."
+                              : "Connected"}
+                          </span>
+                        </div>
+                        
+                        <div className="absolute bottom-0 flex gap-2">
+                          <div className="p-1 rounded-full bg-white dark:bg-black">
+                            <Button
+                              size="icon"
+                              className="size-10 cursor-pointer rounded-full"
+                              onClick={onToggleMute}
+                              variant={isMuted ? "outline" : "default"}
+                            >
+                              {isMuted ? <MicOff className="size-6" /> : <Mic className="size-6" />}
+                            </Button>
+                          </div>
+                          
+                          <div className="p-1 rounded-full bg-white dark:bg-black">
+                            <Button
+                              size="icon"
+                              className="size-10 cursor-pointer rounded-full"
+                              onClick={onEndVoice}
+                            >
+                              <PhoneOff className="size-6" />
+                            </Button>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Back to Chat button - positioned at bottom */}
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2">
+          <Button
+            onClick={() => onSwitchMode("text")}
+            variant="outline"
+            size="sm"
+            className="gap-2"
+          >
+            <MessageSquare size={14} />
+            Back to Chat
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex w-full flex-col gap-4">
@@ -92,8 +294,28 @@ function PureElevenLabsInput({
             value={input}
             disabled={isConnecting}
           />
+          
+          <Button
+            onClick={() => onSwitchMode("voice")}
+            size="icon"
+            variant="ghost"
+            className="size-8 shrink-0 rounded-full transition-colors duration-200 hover:bg-muted"
+            title="Switch to voice mode"
+          >
+            <AudioBarsIcon size={16} />
+          </Button>
+
           {showStopButton ? (
-            <StopButton onStop={onStop} />
+            <Button
+              className="size-7 rounded-full bg-foreground p-1 text-background transition-colors duration-200 hover:bg-foreground/90 disabled:bg-muted disabled:text-muted-foreground"
+              data-testid="stop-button"
+              onClick={(event) => {
+                event.preventDefault();
+                onStop();
+              }}
+            >
+              <StopIcon size={14} />
+            </Button>
           ) : (
             <PromptInputSubmit
               className="size-8 shrink-0 rounded-full bg-primary text-primary-foreground transition-colors duration-200 hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground"
@@ -111,20 +333,3 @@ function PureElevenLabsInput({
 }
 
 export const ElevenLabsInput = memo(PureElevenLabsInput);
-
-function PureStopButton({ onStop }: { onStop: () => void }) {
-  return (
-    <Button
-      className="size-7 rounded-full bg-foreground p-1 text-background transition-colors duration-200 hover:bg-foreground/90 disabled:bg-muted disabled:text-muted-foreground"
-      data-testid="stop-button"
-      onClick={(event) => {
-        event.preventDefault();
-        onStop();
-      }}
-    >
-      <StopIcon size={14} />
-    </Button>
-  );
-}
-
-const StopButton = memo(PureStopButton);

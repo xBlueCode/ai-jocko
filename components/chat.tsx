@@ -44,9 +44,20 @@ export function Chat({
     sendMessage,
     stopStreaming,
     isStreaming,
+    mode,
+    agentState,
+    isMuted,
+    error,
+    startSession,
+    endSession,
+    toggleMute,
+    getInputVolume,
+    getOutputVolume,
+    clearMessages,
   } = useElevenLabsChat(ELEVENLABS_AGENT_ID);
 
   const [input, setInput] = useState("");
+  const [conversationMode, setConversationMode] = useState<"text" | "voice">("text");
 
   useEffect(() => {
     const handlePopState = () => {
@@ -68,6 +79,38 @@ export function Chat({
     setInput("");
     await sendMessage(text);
   }, [input, sendMessage]);
+
+  const handleStartVoice = useCallback(async () => {
+    try {
+      await startSession(true);
+    } catch (error) {
+      console.error("Failed to start voice session:", error);
+    }
+  }, [startSession]);
+
+  const handleEndVoice = useCallback(async () => {
+    try {
+      await endSession();
+    } catch (error) {
+      console.error("Failed to end voice session:", error);
+    }
+  }, [endSession]);
+
+  const handleSwitchMode = useCallback(async (newMode: "text" | "voice") => {
+    setConversationMode(newMode);
+    if (newMode === "voice" && status === "disconnected") {
+      handleStartVoice();
+    } else if (newMode === "text") {
+      // Disconnect and clear conversation when switching to text mode
+      if (status === "connected" && mode === "voice") {
+        await handleEndVoice();
+      }
+      // Clear messages when switching from voice to text
+      if (mode === "voice") {
+        await clearMessages();
+      }
+    }
+  }, [status, mode, handleStartVoice, handleEndVoice, clearMessages]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -120,6 +163,16 @@ export function Chat({
             status={status}
             isThinking={isThinking}
             messages={messages}
+            mode={conversationMode}
+            agentState={agentState}
+            isMuted={isMuted}
+            error={error}
+            onStartVoice={handleStartVoice}
+            onEndVoice={handleEndVoice}
+            onToggleMute={toggleMute}
+            onSwitchMode={handleSwitchMode}
+            getInputVolume={getInputVolume}
+            getOutputVolume={getOutputVolume}
           />
         )}
       </div>
