@@ -219,17 +219,12 @@ function ElevenLabsMessageComponent({
         >
           <MessageContent
             className={cn({
-              "wrap-break-word w-fit rounded-2xl px-3 py-2 text-right text-white":
+              "wrap-break-word w-fit rounded-2xl px-3 py-2 text-right text-primary-foreground bg-primary":
                 message.role === "user",
               "bg-transparent px-0 py-0 text-left":
                 message.role === "assistant",
             })}
             data-testid="message-content"
-            style={
-              message.role === "user"
-                ? { backgroundColor: "#006cff" }
-                : undefined
-            }
           >
             <Response>{displayContent}</Response>
           </MessageContent>

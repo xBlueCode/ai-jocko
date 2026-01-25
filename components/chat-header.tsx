@@ -4,22 +4,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
-import { PlusIcon, VercelIcon } from "./icons";
+import { SquarePen } from "lucide-react";
 
 function PureChatHeader() {
   const router = useRouter();
 
   return (
-    <header className="sticky top-0 flex items-center gap-2 bg-background px-2 py-1.5 md:px-2">
+    <header className="sticky top-0 flex items-end justify-end gap-2 bg-background  mx-8 py-1.5 md:px-2">
       <Button
-        className="h-8 px-2 md:h-fit md:px-2"
+        className="h-8 px-2 md:h-fit md:px-2 cursor-pointer"
         onClick={() => {
           router.push("/");
           router.refresh();
         }}
         variant="outline"
       >
-        <PlusIcon />
+        <SquarePen />
         <span className="">New Chat</span>
       </Button>
     </header>

@@ -133,12 +133,12 @@ const PurePreviewMessage = ({
                         "bg-transparent px-0 py-0 text-left":
                           message.role === "assistant",
                       })}
-                      data-testid="message-content"
-                      style={
-                        message.role === "user"
-                          ? { backgroundColor: "#006cff" }
-                          : undefined
-                      }
+                      // data-testid="message-content"
+                      // // style={
+                      // //   message.role === "user"
+                      // //     ? { backgroundColor: "#006cff" }
+                      // //     : undefined
+                      // // }
                     >
                       <Response>{sanitizeText(part.text)}</Response>
                     </MessageContent>
