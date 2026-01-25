@@ -2,7 +2,7 @@
 
 import { memo, useRef, useEffect, useCallback } from "react";
 import { useWindowSize } from "usehooks-ts";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import type { 
   ElevenLabsMessage, 
   ElevenLabsStatus, 
@@ -19,6 +19,7 @@ import { ArrowUpIcon, StopIcon } from "./icons";
 import { Button } from "./ui/button";
 import { Orb } from "./ui/orb";
 import { useRouter } from "next/navigation";
+import { Suggestion } from "./elements/suggestion";
 
 
 const AudioBarsIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
@@ -79,6 +80,7 @@ const AudioBarsIcon = ({ size = 16, className }: { size?: number; className?: st
 );
 
 interface ElevenLabsInputProps {
+  chatId: string;
   input: string;
   setInput: (value: string) => void;
   onSend: () => void;
@@ -97,9 +99,11 @@ interface ElevenLabsInputProps {
   onSwitchMode: (mode: ConversationMode) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  sendMessage: (text: string) => Promise<void>;
 }
 
 function PureElevenLabsInput({
+  chatId,
   input,
   setInput,
   onSend,
@@ -118,6 +122,7 @@ function PureElevenLabsInput({
   onSwitchMode,
   getInputVolume,
   getOutputVolume,
+  sendMessage,
 }: ElevenLabsInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { width } = useWindowSize();
@@ -154,6 +159,8 @@ function PureElevenLabsInput({
   const isConnected = status === "connected";
   const isStreaming = messages.length > 0 && messages[messages.length - 1]?.isStreaming === true;
   const showStopButton = isStreaming || isThinking;
+
+  const showSuggestedActions = mode === "text" && messages.length === 0;
 
   if (mode === "voice") {
     return (
@@ -275,6 +282,39 @@ function PureElevenLabsInput({
 
   return (
     <div className="relative flex w-full flex-col gap-4">
+      {showSuggestedActions && (
+        <div
+          className="grid w-full gap-2 sm:grid-cols-2"
+          data-testid="suggested-actions"
+        >
+          {[
+            "How do I take ownership when my team isn't performing?",
+            "What's the most important quality of a leader?",
+            "How do I deal with conflict between team members?",
+            "How do I get my boss to understand my team's challenges?",
+          ].map((suggestedAction, index) => (
+            <motion.div
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 20 }}
+              key={suggestedAction}
+              transition={{ delay: 0.05 * index }}
+            >
+              <Suggestion
+                className="h-auto w-full whitespace-normal p-3 text-left"
+                onClick={(suggestion) => {
+                  window.history.pushState({}, "", `/chat/${chatId}`);
+                  sendMessage(suggestion);
+                }}
+                suggestion={suggestedAction}
+              >
+                {suggestedAction}
+              </Suggestion>
+            </motion.div>
+          ))}
+        </div>
+      )}
+
       <PromptInput
         className="rounded-xl border border-border bg-background p-3 shadow-xs transition-all duration-200 focus-within:border-border hover:border-muted-foreground/50"
         onSubmit={(event) => {

@@ -163,6 +163,7 @@ export function Chat({
       <div className="sticky bottom-0 z-1 mx-auto flex w-full max-w-4xl gap-2 border-t-0 bg-background px-2 pb-3 md:px-4 md:pb-4">
         {!isReadonly && (
           <ElevenLabsInput
+            chatId={id}
             input={input}
             setInput={setInput}
             onSend={handleSendMessage}
@@ -181,6 +182,7 @@ export function Chat({
             onSwitchMode={handleSwitchMode}
             getInputVolume={getInputVolume}
             getOutputVolume={getOutputVolume}
+            sendMessage={sendMessage}
           />
         )}
       </div>
