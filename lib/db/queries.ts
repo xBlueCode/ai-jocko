@@ -1,82 +1,113 @@
 import "server-only";
 
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gt,
-  gte,
-  inArray,
-  lt,
-  type SQL,
-} from "drizzle-orm";
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
 import type { ArtifactKind } from "@/components/artifact";
 import type { VisibilityType } from "@/components/visibility-selector";
-import { ChatSDKError } from "../errors";
+import { DEFAULT_USER_EMAIL } from "../constants";
 import { generateUUID } from "../utils";
-import {
-  type Chat,
-  chat,
-  type DBMessage,
-  document,
-  message,
-  type Suggestion,
-  stream,
-  suggestion,
-  type User,
-  user,
-  vote,
-} from "./schema";
-import { generateHashedPassword } from "./utils";
 
-// Optionally, if not using email/pass login, you can
-// use the Drizzle adapter for Auth.js / NextAuth
-// https://authjs.dev/reference/adapter/drizzle
+// In-memory storage types
+export type User = {
+  id: string;
+  email: string;
+  password: string | null;
+};
 
-// biome-ignore lint: Forbidden non-null assertion.
-const client = postgres(process.env.POSTGRES_URL!);
-const db = drizzle(client);
+export type Chat = {
+  id: string;
+  createdAt: Date;
+  title: string;
+  userId: string;
+  visibility: VisibilityType;
+};
+
+export type DBMessage = {
+  id: string;
+  chatId: string;
+  role: string;
+  parts: any;
+  attachments: any;
+  createdAt: Date;
+};
+
+export type Vote = {
+  chatId: string;
+  messageId: string;
+  isUpvoted: boolean;
+};
+
+export type Document = {
+  id: string;
+  createdAt: Date;
+  title: string;
+  content: string | null;
+  kind: ArtifactKind;
+  userId: string;
+};
+
+export type Suggestion = {
+  id: string;
+  documentId: string;
+  documentCreatedAt: Date;
+  originalText: string;
+  suggestedText: string;
+  description: string | null;
+  isResolved: boolean;
+  userId: string;
+  createdAt: Date;
+};
+
+export type Stream = {
+  id: string;
+  chatId: string;
+  createdAt: Date;
+};
+
+// In-memory storage
+const storage = {
+  users: new Map<string, User>(),
+  chats: new Map<string, Chat>(),
+  messages: new Map<string, DBMessage>(),
+  votes: new Map<string, Vote>(),
+  documents: new Map<string, Document[]>(),
+  suggestions: new Map<string, Suggestion>(),
+  streams: new Map<string, Stream>(),
+};
+
+// Default user
+let defaultUser: User | null = null;
+
+export async function getOrCreateDefaultUser(): Promise<User> {
+  if (defaultUser) {
+    return defaultUser;
+  }
+
+  // Check if default user exists
+  for (const user of storage.users.values()) {
+    if (user.email === DEFAULT_USER_EMAIL) {
+      defaultUser = user;
+      return user;
+    }
+  }
+
+  // Create default user
+  const newUser: User = {
+    id: generateUUID(),
+    email: DEFAULT_USER_EMAIL,
+    password: null,
+  };
+  storage.users.set(newUser.id, newUser);
+  defaultUser = newUser;
+  return newUser;
+}
 
 export async function getUser(email: string): Promise<User[]> {
-  try {
-    return await db.select().from(user).where(eq(user.email, email));
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get user by email"
-    );
+  const users: User[] = [];
+  for (const user of storage.users.values()) {
+    if (user.email === email) {
+      users.push(user);
+    }
   }
-}
-
-export async function createUser(email: string, password: string) {
-  const hashedPassword = generateHashedPassword(password);
-
-  try {
-    return await db.insert(user).values({ email, password: hashedPassword });
-  } catch (_error) {
-    throw new ChatSDKError("bad_request:database", "Failed to create user");
-  }
-}
-
-export async function createGuestUser() {
-  const email = `guest-${Date.now()}`;
-  const password = generateHashedPassword(generateUUID());
-
-  try {
-    return await db.insert(user).values({ email, password }).returning({
-      id: user.id,
-      email: user.email,
-    });
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to create guest user"
-    );
-  }
+  return users;
 }
 
 export async function saveChat({
@@ -90,67 +121,59 @@ export async function saveChat({
   title: string;
   visibility: VisibilityType;
 }) {
-  try {
-    return await db.insert(chat).values({
-      id,
-      createdAt: new Date(),
-      userId,
-      title,
-      visibility,
-    });
-  } catch (_error) {
-    throw new ChatSDKError("bad_request:database", "Failed to save chat");
-  }
+  const chat: Chat = {
+    id,
+    createdAt: new Date(),
+    userId,
+    title,
+    visibility,
+  };
+  storage.chats.set(id, chat);
+  return chat;
 }
 
 export async function deleteChatById({ id }: { id: string }) {
-  try {
-    await db.delete(vote).where(eq(vote.chatId, id));
-    await db.delete(message).where(eq(message.chatId, id));
-    await db.delete(stream).where(eq(stream.chatId, id));
+  const chat = storage.chats.get(id);
+  if (!chat) return null;
 
-    const [chatsDeleted] = await db
-      .delete(chat)
-      .where(eq(chat.id, id))
-      .returning();
-    return chatsDeleted;
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to delete chat by id"
-    );
+  // Delete related votes
+  for (const [key, vote] of storage.votes.entries()) {
+    if (vote.chatId === id) {
+      storage.votes.delete(key);
+    }
   }
+
+  // Delete related messages
+  for (const [key, message] of storage.messages.entries()) {
+    if (message.chatId === id) {
+      storage.messages.delete(key);
+    }
+  }
+
+  // Delete related streams
+  for (const [key, stream] of storage.streams.entries()) {
+    if (stream.chatId === id) {
+      storage.streams.delete(key);
+    }
+  }
+
+  storage.chats.delete(id);
+  return chat;
 }
 
 export async function deleteAllChatsByUserId({ userId }: { userId: string }) {
-  try {
-    const userChats = await db
-      .select({ id: chat.id })
-      .from(chat)
-      .where(eq(chat.userId, userId));
-
-    if (userChats.length === 0) {
-      return { deletedCount: 0 };
+  const chatIds: string[] = [];
+  for (const chat of storage.chats.values()) {
+    if (chat.userId === userId) {
+      chatIds.push(chat.id);
     }
-
-    const chatIds = userChats.map((c) => c.id);
-
-    await db.delete(vote).where(inArray(vote.chatId, chatIds));
-    await db.delete(message).where(inArray(message.chatId, chatIds));
-    await db.delete(stream).where(inArray(stream.chatId, chatIds));
-
-    const deletedChats = await db
-      .delete(chat)
-      .where(eq(chat.userId, userId))
-      .returning();
-
-    return { deletedCount: deletedChats.length };
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to delete all chats by user id"
-    );
   }
+
+  for (const chatId of chatIds) {
+    await deleteChatById({ id: chatId });
+  }
+
+  return { deletedCount: chatIds.length };
 }
 
 export async function getChatsByUserId({
@@ -164,90 +187,45 @@ export async function getChatsByUserId({
   startingAfter: string | null;
   endingBefore: string | null;
 }) {
-  try {
-    const extendedLimit = limit + 1;
-
-    const query = (whereCondition?: SQL<any>) =>
-      db
-        .select()
-        .from(chat)
-        .where(
-          whereCondition
-            ? and(whereCondition, eq(chat.userId, id))
-            : eq(chat.userId, id)
-        )
-        .orderBy(desc(chat.createdAt))
-        .limit(extendedLimit);
-
-    let filteredChats: Chat[] = [];
-
-    if (startingAfter) {
-      const [selectedChat] = await db
-        .select()
-        .from(chat)
-        .where(eq(chat.id, startingAfter))
-        .limit(1);
-
-      if (!selectedChat) {
-        throw new ChatSDKError(
-          "not_found:database",
-          `Chat with id ${startingAfter} not found`
-        );
-      }
-
-      filteredChats = await query(gt(chat.createdAt, selectedChat.createdAt));
-    } else if (endingBefore) {
-      const [selectedChat] = await db
-        .select()
-        .from(chat)
-        .where(eq(chat.id, endingBefore))
-        .limit(1);
-
-      if (!selectedChat) {
-        throw new ChatSDKError(
-          "not_found:database",
-          `Chat with id ${endingBefore} not found`
-        );
-      }
-
-      filteredChats = await query(lt(chat.createdAt, selectedChat.createdAt));
-    } else {
-      filteredChats = await query();
+  let chats: Chat[] = [];
+  for (const chat of storage.chats.values()) {
+    if (chat.userId === id) {
+      chats.push(chat);
     }
-
-    const hasMore = filteredChats.length > limit;
-
-    return {
-      chats: hasMore ? filteredChats.slice(0, limit) : filteredChats,
-      hasMore,
-    };
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get chats by user id"
-    );
   }
+
+  // Sort by createdAt descending
+  chats.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+  // Handle pagination
+  if (startingAfter) {
+    const startIndex = chats.findIndex((c) => c.id === startingAfter);
+    if (startIndex !== -1) {
+      chats = chats.slice(startIndex + 1);
+    }
+  } else if (endingBefore) {
+    const endIndex = chats.findIndex((c) => c.id === endingBefore);
+    if (endIndex !== -1) {
+      chats = chats.slice(0, endIndex);
+    }
+  }
+
+  const hasMore = chats.length > limit;
+  return {
+    chats: hasMore ? chats.slice(0, limit) : chats,
+    hasMore,
+  };
 }
 
 export async function getChatById({ id }: { id: string }) {
-  try {
-    const [selectedChat] = await db.select().from(chat).where(eq(chat.id, id));
-    if (!selectedChat) {
-      return null;
-    }
-
-    return selectedChat;
-  } catch (_error) {
-    throw new ChatSDKError("bad_request:database", "Failed to get chat by id");
-  }
+  return storage.chats.get(id) || null;
 }
 
 export async function saveMessages({ messages }: { messages: DBMessage[] }) {
-  try {
-    return await db.insert(message).values(messages);
-  } catch (_error) {
-    throw new ChatSDKError("bad_request:database", "Failed to save messages");
+  for (const msg of messages) {
+    storage.messages.set(msg.id, msg);
   }
+  return messages;
 }
 
 export async function updateMessage({
@@ -257,26 +235,24 @@ export async function updateMessage({
   id: string;
   parts: DBMessage["parts"];
 }) {
-  try {
-    return await db.update(message).set({ parts }).where(eq(message.id, id));
-  } catch (_error) {
-    throw new ChatSDKError("bad_request:database", "Failed to update message");
+  const message = storage.messages.get(id);
+  if (message) {
+    message.parts = parts;
+    storage.messages.set(id, message);
   }
+  return message;
 }
 
 export async function getMessagesByChatId({ id }: { id: string }) {
-  try {
-    return await db
-      .select()
-      .from(message)
-      .where(eq(message.chatId, id))
-      .orderBy(asc(message.createdAt));
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get messages by chat id"
-    );
+  const messages: DBMessage[] = [];
+  for (const message of storage.messages.values()) {
+    if (message.chatId === id) {
+      messages.push(message);
+    }
   }
+  // Sort by createdAt ascending
+  messages.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return messages;
 }
 
 export async function voteMessage({
@@ -288,37 +264,24 @@ export async function voteMessage({
   messageId: string;
   type: "up" | "down";
 }) {
-  try {
-    const [existingVote] = await db
-      .select()
-      .from(vote)
-      .where(and(eq(vote.messageId, messageId)));
-
-    if (existingVote) {
-      return await db
-        .update(vote)
-        .set({ isUpvoted: type === "up" })
-        .where(and(eq(vote.messageId, messageId), eq(vote.chatId, chatId)));
-    }
-    return await db.insert(vote).values({
-      chatId,
-      messageId,
-      isUpvoted: type === "up",
-    });
-  } catch (_error) {
-    throw new ChatSDKError("bad_request:database", "Failed to vote message");
-  }
+  const key = `${chatId}-${messageId}`;
+  const vote: Vote = {
+    chatId,
+    messageId,
+    isUpvoted: type === "up",
+  };
+  storage.votes.set(key, vote);
+  return vote;
 }
 
 export async function getVotesByChatId({ id }: { id: string }) {
-  try {
-    return await db.select().from(vote).where(eq(vote.chatId, id));
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get votes by chat id"
-    );
+  const votes: Vote[] = [];
+  for (const vote of storage.votes.values()) {
+    if (vote.chatId === id) {
+      votes.push(vote);
+    }
   }
+  return votes;
 }
 
 export async function saveDocument({
@@ -334,55 +297,32 @@ export async function saveDocument({
   content: string;
   userId: string;
 }) {
-  try {
-    return await db
-      .insert(document)
-      .values({
-        id,
-        title,
-        kind,
-        content,
-        userId,
-        createdAt: new Date(),
-      })
-      .returning();
-  } catch (_error) {
-    throw new ChatSDKError("bad_request:database", "Failed to save document");
-  }
+  const doc: Document = {
+    id,
+    title,
+    kind,
+    content,
+    userId,
+    createdAt: new Date(),
+  };
+
+  const docs = storage.documents.get(id) || [];
+  docs.push(doc);
+  storage.documents.set(id, docs);
+  return [doc];
 }
 
 export async function getDocumentsById({ id }: { id: string }) {
-  try {
-    const documents = await db
-      .select()
-      .from(document)
-      .where(eq(document.id, id))
-      .orderBy(asc(document.createdAt));
-
-    return documents;
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get documents by id"
-    );
-  }
+  const docs = storage.documents.get(id) || [];
+  // Sort by createdAt ascending
+  return docs.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
 export async function getDocumentById({ id }: { id: string }) {
-  try {
-    const [selectedDocument] = await db
-      .select()
-      .from(document)
-      .where(eq(document.id, id))
-      .orderBy(desc(document.createdAt));
-
-    return selectedDocument;
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get document by id"
-    );
-  }
+  const docs = storage.documents.get(id) || [];
+  if (docs.length === 0) return null;
+  // Return the latest version (sorted by createdAt descending)
+  return docs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
 }
 
 export async function deleteDocumentsByIdAfterTimestamp({
@@ -392,26 +332,22 @@ export async function deleteDocumentsByIdAfterTimestamp({
   id: string;
   timestamp: Date;
 }) {
-  try {
-    await db
-      .delete(suggestion)
-      .where(
-        and(
-          eq(suggestion.documentId, id),
-          gt(suggestion.documentCreatedAt, timestamp)
-        )
-      );
+  const docs = storage.documents.get(id) || [];
+  const remaining = docs.filter((d) => d.createdAt <= timestamp);
+  const deleted = docs.filter((d) => d.createdAt > timestamp);
+  storage.documents.set(id, remaining);
 
-    return await db
-      .delete(document)
-      .where(and(eq(document.id, id), gt(document.createdAt, timestamp)))
-      .returning();
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to delete documents by id after timestamp"
-    );
+  // Delete related suggestions
+  for (const [key, suggestion] of storage.suggestions.entries()) {
+    if (
+      suggestion.documentId === id &&
+      suggestion.documentCreatedAt > timestamp
+    ) {
+      storage.suggestions.delete(key);
+    }
   }
+
+  return deleted;
 }
 
 export async function saveSuggestions({
@@ -419,14 +355,10 @@ export async function saveSuggestions({
 }: {
   suggestions: Suggestion[];
 }) {
-  try {
-    return await db.insert(suggestion).values(suggestions);
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to save suggestions"
-    );
+  for (const suggestion of suggestions) {
+    storage.suggestions.set(suggestion.id, suggestion);
   }
+  return suggestions;
 }
 
 export async function getSuggestionsByDocumentId({
@@ -434,28 +366,18 @@ export async function getSuggestionsByDocumentId({
 }: {
   documentId: string;
 }) {
-  try {
-    return await db
-      .select()
-      .from(suggestion)
-      .where(eq(suggestion.documentId, documentId));
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get suggestions by document id"
-    );
+  const suggestions: Suggestion[] = [];
+  for (const suggestion of storage.suggestions.values()) {
+    if (suggestion.documentId === documentId) {
+      suggestions.push(suggestion);
+    }
   }
+  return suggestions;
 }
 
 export async function getMessageById({ id }: { id: string }) {
-  try {
-    return await db.select().from(message).where(eq(message.id, id));
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get message by id"
-    );
-  }
+  const message = storage.messages.get(id);
+  return message ? [message] : [];
 }
 
 export async function deleteMessagesByChatIdAfterTimestamp({
@@ -465,37 +387,25 @@ export async function deleteMessagesByChatIdAfterTimestamp({
   chatId: string;
   timestamp: Date;
 }) {
-  try {
-    const messagesToDelete = await db
-      .select({ id: message.id })
-      .from(message)
-      .where(
-        and(eq(message.chatId, chatId), gte(message.createdAt, timestamp))
-      );
-
-    const messageIds = messagesToDelete.map(
-      (currentMessage) => currentMessage.id
-    );
-
-    if (messageIds.length > 0) {
-      await db
-        .delete(vote)
-        .where(
-          and(eq(vote.chatId, chatId), inArray(vote.messageId, messageIds))
-        );
-
-      return await db
-        .delete(message)
-        .where(
-          and(eq(message.chatId, chatId), inArray(message.id, messageIds))
-        );
+  const messagesToDelete: string[] = [];
+  for (const [key, message] of storage.messages.entries()) {
+    if (message.chatId === chatId && message.createdAt >= timestamp) {
+      messagesToDelete.push(key);
     }
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to delete messages by chat id after timestamp"
-    );
   }
+
+  // Delete related votes
+  for (const messageId of messagesToDelete) {
+    const voteKey = `${chatId}-${messageId}`;
+    storage.votes.delete(voteKey);
+  }
+
+  // Delete messages
+  for (const key of messagesToDelete) {
+    storage.messages.delete(key);
+  }
+
+  return { deletedCount: messagesToDelete.length };
 }
 
 export async function updateChatVisibilityById({
@@ -505,14 +415,12 @@ export async function updateChatVisibilityById({
   chatId: string;
   visibility: "private" | "public";
 }) {
-  try {
-    return await db.update(chat).set({ visibility }).where(eq(chat.id, chatId));
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to update chat visibility by id"
-    );
+  const chat = storage.chats.get(chatId);
+  if (chat) {
+    chat.visibility = visibility;
+    storage.chats.set(chatId, chat);
   }
+  return chat;
 }
 
 export async function updateChatTitleById({
@@ -522,12 +430,12 @@ export async function updateChatTitleById({
   chatId: string;
   title: string;
 }) {
-  try {
-    return await db.update(chat).set({ title }).where(eq(chat.id, chatId));
-  } catch (error) {
-    console.warn("Failed to update title for chat", chatId, error);
-    return;
+  const chat = storage.chats.get(chatId);
+  if (chat) {
+    chat.title = title;
+    storage.chats.set(chatId, chat);
   }
+  return chat;
 }
 
 export async function getMessageCountByUserId({
@@ -537,31 +445,29 @@ export async function getMessageCountByUserId({
   id: string;
   differenceInHours: number;
 }) {
-  try {
-    const twentyFourHoursAgo = new Date(
-      Date.now() - differenceInHours * 60 * 60 * 1000
-    );
+  const cutoffTime = new Date(Date.now() - differenceInHours * 60 * 60 * 1000);
+  let count = 0;
 
-    const [stats] = await db
-      .select({ count: count(message.id) })
-      .from(message)
-      .innerJoin(chat, eq(message.chatId, chat.id))
-      .where(
-        and(
-          eq(chat.userId, id),
-          gte(message.createdAt, twentyFourHoursAgo),
-          eq(message.role, "user")
-        )
-      )
-      .execute();
-
-    return stats?.count ?? 0;
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get message count by user id"
-    );
+  // Get all chats for this user
+  const userChatIds: string[] = [];
+  for (const chat of storage.chats.values()) {
+    if (chat.userId === id) {
+      userChatIds.push(chat.id);
+    }
   }
+
+  // Count user messages in those chats after cutoff time
+  for (const message of storage.messages.values()) {
+    if (
+      userChatIds.includes(message.chatId) &&
+      message.role === "user" &&
+      message.createdAt >= cutoffTime
+    ) {
+      count++;
+    }
+  }
+
+  return count;
 }
 
 export async function createStreamId({
@@ -571,32 +477,23 @@ export async function createStreamId({
   streamId: string;
   chatId: string;
 }) {
-  try {
-    await db
-      .insert(stream)
-      .values({ id: streamId, chatId, createdAt: new Date() });
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to create stream id"
-    );
-  }
+  const stream: Stream = {
+    id: streamId,
+    chatId,
+    createdAt: new Date(),
+  };
+  storage.streams.set(streamId, stream);
+  return stream;
 }
 
 export async function getStreamIdsByChatId({ chatId }: { chatId: string }) {
-  try {
-    const streamIds = await db
-      .select({ id: stream.id })
-      .from(stream)
-      .where(eq(stream.chatId, chatId))
-      .orderBy(asc(stream.createdAt))
-      .execute();
-
-    return streamIds.map(({ id }) => id);
-  } catch (_error) {
-    throw new ChatSDKError(
-      "bad_request:database",
-      "Failed to get stream ids by chat id"
-    );
+  const streams: Stream[] = [];
+  for (const stream of storage.streams.values()) {
+    if (stream.chatId === chatId) {
+      streams.push(stream);
+    }
   }
+  // Sort by createdAt ascending
+  streams.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return streams.map((s) => s.id);
 }
