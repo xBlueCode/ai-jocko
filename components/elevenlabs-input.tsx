@@ -333,7 +333,7 @@ function PureElevenLabsInput({
             minHeight={44}
             onChange={handleInput}
             onKeyDown={onKeyDown}
-            placeholder="Send a message..."
+            placeholder="Ask Anything ..."
             ref={textareaRef}
             rows={1}
             value={input}

@@ -27,7 +27,7 @@ test.describe("Chat Page", () => {
   test("can stop generation with stop button", async ({ page }) => {
     await page.goto("/");
 
-    // Type and send a message
+    // Type and Ask Anything 
     await page.getByTestId("multimodal-input").fill("Hello");
     await page.getByTestId("send-button").click();
 
