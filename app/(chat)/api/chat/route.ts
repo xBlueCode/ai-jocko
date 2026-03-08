@@ -248,13 +248,26 @@ export async function POST(request: Request) {
       return error.toResponse();
     }
 
-    if (
-      error instanceof Error &&
-      error.message?.includes(
-        "AI Gateway requires a valid credit card on file to service requests"
-      )
-    ) {
-      return new ChatSDKError("bad_request:activate_gateway").toResponse();
+    if (error instanceof Error && error.message) {
+      const normalizedErrorMessage = error.message.toLowerCase();
+
+      const requiresGatewayActivation =
+        normalizedErrorMessage.includes("valid credit card") ||
+        normalizedErrorMessage.includes("add-credit-card");
+
+      const hasInsufficientGatewayCredits =
+        (normalizedErrorMessage.includes("insufficient") &&
+          normalizedErrorMessage.includes("credit")) ||
+        normalizedErrorMessage.includes("quota exceeded") ||
+        normalizedErrorMessage.includes("insufficient quota");
+
+      if (requiresGatewayActivation) {
+        return new ChatSDKError("bad_request:activate_gateway").toResponse();
+      }
+
+      if (hasInsufficientGatewayCredits) {
+        return new ChatSDKError("bad_request:gateway_credits").toResponse();
+      }
     }
 
     console.error("Unhandled error in chat API:", error, { vercelId });

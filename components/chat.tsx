@@ -140,7 +140,8 @@ export function Chat({
     onError: (error) => {
       if (error instanceof ChatSDKError) {
         if (
-          error.message?.includes("AI Gateway requires a valid credit card")
+          error.message?.includes("AI Gateway requires a valid credit card") ||
+          error.cause === "bad_request:activate_gateway"
         ) {
           setShowCreditCardAlert(true);
         } else {
