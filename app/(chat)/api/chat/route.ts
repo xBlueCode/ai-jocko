@@ -250,9 +250,10 @@ export async function POST(request: Request) {
 
     if (
       error instanceof Error &&
-      error.message?.includes(
-        "AI Gateway requires a valid credit card on file to service requests"
-      )
+      [
+        "AI Gateway requires a valid credit card on file to service requests",
+        "Insufficient credits",
+      ].some((message) => error.message?.includes(message))
     ) {
       return new ChatSDKError("bad_request:activate_gateway").toResponse();
     }
